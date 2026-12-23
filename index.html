@@ -1241,6 +1241,100 @@
             </div>
           )}
 
+          {/* Modal Catégories personnalisées */}
+          {catModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+              <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Catégories</h2>
+                    <p className="text-[11px] text-slate-500">Ajoutez vos propres catégories (synchronisées avec le cloud)</p>
+                  </div>
+                  <button
+                    onClick={() => setCatModalOpen(false)}
+                    className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form onSubmit={handleAddCategory} className="p-5 border-b border-slate-100 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">Icône</label>
+                      <input
+                        type="text"
+                        value={newCatEmoji}
+                        onChange={(e) => setNewCatEmoji(e.target.value)}
+                        maxLength="4"
+                        className="w-full px-2.5 py-2 text-sm text-center rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                    <div className="sm:col-span-7">
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">Nom de la catégorie *</label>
+                      <input
+                        type="text"
+                        required
+                        value={newCatName}
+                        onChange={(e) => setNewCatName(e.target.value)}
+                        placeholder="Ex : Bocaux, Pâtisserie maison..."
+                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">Durée (mois)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="36"
+                        value={newCatMonths}
+                        onChange={(e) => setNewCatMonths(e.target.value)}
+                        className="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="px-4 py-2 text-xs font-semibold rounded-xl bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition"
+                    >
+                      ＋ Ajouter la catégorie
+                    </button>
+                  </div>
+                </form>
+
+                <div className="p-5 overflow-y-auto space-y-2 text-xs">
+                  <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-2">
+                    Catégories actives ({allCategories.length})
+                  </div>
+                  {allCategories.map((c) => {
+                    const isCustom = customCategories.some((cc) => cc.id === c.id);
+                    return (
+                      <div key={c.id} className="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-100 bg-slate-50/60">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-base">{c.emoji}</span>
+                          <span className="font-medium text-slate-800 truncate">{c.label}</span>
+                          <span className="text-[11px] text-slate-400 shrink-0">({c.defaultMonths} mois)</span>
+                        </div>
+                        {isCustom ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCustomCategory(c.id)}
+                            className="text-xs font-medium text-rose-600 hover:underline shrink-0 ml-2"
+                          >
+                            Supprimer
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 shrink-0 ml-2">Par défaut</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Toast */}
           {toast && (
             <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg">
