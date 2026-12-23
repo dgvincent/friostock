@@ -66,6 +66,66 @@
       { id: 'Autres', label: 'Autres', emoji: '📦', defaultMonths: 6 }
     ];
 
+    const FREEZING_GUIDE = [
+      {
+        category: '🥩 Viandes & Volailles',
+        items: [
+          { name: 'Viande hachée', duration: '2 à 3 mois' },
+          { name: 'Saucisses, chair à saucisse', duration: '1 à 2 mois' },
+          { name: 'Porc, veau, agneau (rôtis, côtes)', duration: '6 à 8 mois' },
+          { name: 'Bœuf (steaks, rôtis, bourguignon)', duration: '8 à 12 mois' },
+          { name: 'Volaille entière', duration: '10 à 12 mois' },
+          { name: 'Volaille découpée (filets, cuisses)', duration: '6 à 9 mois' },
+          { name: 'Abats (foie, rognons)', duration: '3 à 4 mois' }
+        ]
+      },
+      {
+        category: '🐟 Poissons & Fruits de mer',
+        items: [
+          { name: 'Poissons gras (saumon, maquereau, sardine)', duration: '2 à 3 mois' },
+          { name: 'Poissons maigres (cabillaud, colin, sole)', duration: '4 à 6 mois' },
+          { name: 'Crustacés cuits (crevettes, crabes)', duration: '2 à 3 mois' },
+          { name: 'Coquillages décortiqués (Saint-Jacques)', duration: '3 à 4 mois' }
+        ]
+      },
+      {
+        category: '🥦 Légumes & Fruits',
+        items: [
+          { name: 'Légumes blanchis (haricots, petits pois, brocolis)', duration: '8 à 12 mois' },
+          { name: 'Champignons cuits ou blanchis', duration: '6 à 8 mois' },
+          { name: 'Fruits rouges et fruits découpés', duration: '8 à 12 mois' },
+          { name: 'Herbes aromatiques ciselées', duration: '4 à 6 mois' }
+        ]
+      },
+      {
+        category: '🍲 Plats préparés & Soupes',
+        items: [
+          { name: 'Plats en sauce maison (bolognaise, bœuf bourguignon)', duration: '2 à 3 mois' },
+          { name: 'Soupes, potages et veloutés', duration: '3 à 4 mois' },
+          { name: 'Quiches, tartes salées et pizzas', duration: '2 à 3 mois' },
+          { name: 'Bouillons maison', duration: '4 à 6 mois' }
+        ]
+      },
+      {
+        category: '🥖 Pains, Pâtisseries & Desserts',
+        items: [
+          { name: 'Pain, baguettes, pains de mie', duration: '1 à 3 mois' },
+          { name: 'Viennoiseries (croissants, brioches)', duration: '1 à 2 mois' },
+          { name: 'Pâtes à tarte crues (brisée, sablée, feuilletée)', duration: '2 à 3 mois' },
+          { name: 'Gâteaux secs / cakes', duration: '3 à 4 mois' },
+          { name: 'Glaces et sorbets maison', duration: '2 à 3 mois' }
+        ]
+      },
+      {
+        category: '🧀 Produits laitiers',
+        items: [
+          { name: 'Beurre doux', duration: '6 à 8 mois' },
+          { name: 'Beurre demi-sel', duration: '3 à 4 mois' },
+          { name: 'Fromages à pâte dure ou râpés', duration: '3 à 6 mois' }
+        ]
+      }
+    ];
+
     function addMonthsISO(dateStr, months) {
       const d = dateStr ? new Date(dateStr + 'T12:00:00') : new Date();
       d.setMonth(d.getMonth() + months);
@@ -219,6 +279,7 @@
 
       const [modalOpen, setModalOpen] = useState(false);
       const [cloudModalOpen, setCloudModalOpen] = useState(false);
+      const [helpModalOpen, setHelpModalOpen] = useState(false);
       const [configDraft, setConfigDraft] = useState('');
       const [editingItem, setEditingItem] = useState(null);
       const [toast, setToast] = useState('');
@@ -543,6 +604,14 @@
               </div>
 
               <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setHelpModalOpen(true)}
+                  title="Guide des durées de congélation"
+                  className="px-3 py-2 text-xs font-medium rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 transition flex items-center gap-1"
+                >
+                  <span>❓</span>
+                  <span className="hidden sm:inline">Délais</span>
+                </button>
                 <button
                   onClick={handleExport}
                   title="Exporter en JSON"
@@ -997,6 +1066,63 @@
                       Enregistrer
                     </button>
                   </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal Aide — Délais de congélation */}
+          {helpModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+              <div className="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-sky-50/60">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Guide des délais de congélation</h2>
+                    <p className="text-[11px] text-slate-500">Durées maximales conseillées à −18 °C pour préserver goût et texture</p>
+                  </div>
+                  <button
+                    onClick={() => setHelpModalOpen(false)}
+                    className="w-8 h-8 rounded-full hover:bg-white text-slate-500 flex items-center justify-center transition"
+                    aria-label="Fermer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="p-5 overflow-y-auto space-y-4 text-xs">
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] leading-relaxed">
+                    <strong>Bon à savoir :</strong> ces délais concernent la <strong>qualité gustative</strong> (au-delà, les aliments restent généralement consommables s'ils ont été maintenus sans interruption à −18 °C, mais risquent de sécher ou perdre en saveur). <strong>Ne recongelez jamais un produit décongelé</strong> sans l'avoir cuit entre-temps.
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {FREEZING_GUIDE.map((section) => (
+                      <div key={section.category} className="rounded-2xl border border-slate-200 overflow-hidden bg-white">
+                        <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 font-semibold text-slate-800">
+                          {section.category}
+                        </div>
+                        <ul className="divide-y divide-slate-100">
+                          {section.items.map((it) => (
+                            <li key={it.name} className="px-3.5 py-2 flex items-center justify-between gap-2">
+                              <span className="text-slate-600">{it.name}</span>
+                              <span className="shrink-0 font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-100">
+                                {it.duration}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="px-5 py-3 border-t border-slate-100 flex justify-end bg-slate-50/60">
+                  <button
+                    type="button"
+                    onClick={() => setHelpModalOpen(false)}
+                    className="px-4 py-2 text-xs font-semibold rounded-xl bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition"
+                  >
+                    Fermer
+                  </button>
                 </div>
               </div>
             </div>
