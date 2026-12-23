@@ -53,13 +53,18 @@
     // Clés de stockage local
     const STORAGE_KEY = 'friostock_items_v2';
     const FIREBASE_CONFIG_KEY = 'friostock_firebase_config_v1';
+    const CUSTOM_CATEGORIES_KEY = 'friostock_custom_categories_v1';
+    const CATEGORIES_DOC_ID = 'custom_categories';
     const COLLECTION_NAME = 'friostock_items';
+    const META_COLLECTION_NAME = 'friostock_meta';
 
-    const CATEGORIES = [
+    const DEFAULT_CATEGORIES = [
       { id: 'Viandes & Poissons', label: 'Viandes & Poissons', emoji: '🥩', defaultMonths: 6 },
       { id: 'Légumes', label: 'Légumes', emoji: '🥦', defaultMonths: 10 },
       { id: 'Fruits', label: 'Fruits', emoji: '🍓', defaultMonths: 9 },
       { id: 'Plats préparés', label: 'Plats préparés', emoji: '🍲', defaultMonths: 3 },
+      { id: 'Soupe', label: 'Soupe', emoji: '🥣', defaultMonths: 4 },
+      { id: 'Pâtes brisées, feuilletées, etc', label: 'Pâtes brisées, feuilletées, etc', emoji: '🥧', defaultMonths: 3 },
       { id: 'Pains & Pâtisseries', label: 'Pains & Pâtisseries', emoji: '🥖', defaultMonths: 2 },
       { id: 'Glaces & Desserts', label: 'Glaces & Desserts', emoji: '🍨', defaultMonths: 6 },
       { id: 'Herbes & Sauces', label: 'Herbes & Sauces', emoji: '🌿', defaultMonths: 4 },
@@ -105,7 +110,7 @@
         categoryId: 'Plats préparés',
         items: [
           { name: 'Plats en sauce maison (bolognaise, bœuf bourguignon)', duration: '2 à 3 mois', months: 3, keywords: ['bolognaise', 'plat prepare', 'gratin', 'lasagne', 'lasagnes', 'curry', 'chili', 'hachis parmentier', 'blanquette', 'sauce'] },
-          { name: 'Soupes, potages et veloutés', duration: '3 à 4 mois', months: 4, keywords: ['soupe', 'potage', 'veloute', 'mouline', 'potimarron'] },
+          { name: 'Soupes, potages et veloutés', duration: '3 à 4 mois', months: 4, categoryId: 'Soupe', keywords: ['soupe', 'potage', 'veloute', 'mouline', 'potimarron'] },
           { name: 'Quiches, tartes salées et pizzas', duration: '2 à 3 mois', months: 3, keywords: ['quiche', 'pizza', 'pizzas', 'tarte salee', 'empanada', 'chausson'] },
           { name: 'Bouillons maison', duration: '4 à 6 mois', months: 5, keywords: ['bouillon', 'fond', 'fumet'] }
         ]
@@ -116,7 +121,7 @@
         items: [
           { name: 'Pain, baguettes, pains de mie', duration: '1 à 3 mois', months: 2, keywords: ['pain', 'baguette', 'baguettes', 'pain de mie', 'petit pain'] },
           { name: 'Viennoiseries (croissants, brioches)', duration: '1 à 2 mois', months: 2, keywords: ['croissant', 'croissants', 'brioche', 'brioches', 'pain au chocolat', 'chocolatine'] },
-          { name: 'Pâtes à tarte crues (brisée, sablée, feuilletée)', duration: '2 à 3 mois', months: 3, keywords: ['pate brisee', 'pate feuilletee', 'pate sablee', 'pate a tarte', 'pate a pizza'] },
+          { name: 'Pâtes à tarte crues (brisée, sablée, feuilletée)', duration: '2 à 3 mois', months: 3, categoryId: 'Pâtes brisées, feuilletées, etc', keywords: ['pate brisee', 'pate feuilletee', 'pate sablee', 'pate a tarte', 'pate a pizza'] }
           { name: 'Gâteaux secs / cakes', duration: '3 à 4 mois', months: 4, keywords: ['gateau', 'cake', 'cakes', 'madeleine', 'cookie', 'cookies', 'brownie', 'muffin'] },
           { name: 'Glaces et sorbets maison', duration: '2 à 3 mois', months: 3, keywords: ['glace', 'glaces', 'sorbet', 'sorbets', 'creme glacee', 'esquimau'] }
         ]
@@ -207,8 +212,8 @@
       return `${d}/${m}/${y}`;
     }
 
-    function getCategoryEmoji(catId) {
-      const found = CATEGORIES.find((c) => c.id === catId);
+    function getCategoryEmoji(catId, categoriesList = DEFAULT_CATEGORIES) {
+      const found = categoriesList.find((c) => c.id === catId);
       return found ? found.emoji : '📦';
     }
 
@@ -328,6 +333,31 @@
       const [syncError, setSyncError] = useState('');
       const dbRef = useRef(null);
 
+      const [customCategories, setCustomCategories] = useState(() => {
+        try {
+          const saved = localStorage.getItem(CUSTOM_CATEGORIES_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (e) {}
+        return [];
+      });
+
+      const allCategories = useMemo(() => {
+        const map = new Map();
+        DEFAULT_CATEGORIES.forEach((c) => map.set(c.id, c));
+        customCategories.forEach((c) => {
+          if (c && c.id) map.set(c.id, c);
+        });
+        return Array.from(map.values());
+      }, [customCategories]);
+
+      const [catModalOpen, setCatModalOpen] = useState(false);
+      const [newCatName, setNewCatName] = useState('');
+      const [newCatEmoji, setNewCatEmoji] = useState('🫙');
+      const [newCatMonths, setNewCatMonths] = useState(6);
+
       const [search, setSearch] = useState('');
       const [categoryFilter, setCategoryFilter] = useState('ALL');
       const [statusFilter, setStatusFilter] = useState('ALL'); // ALL | soon | expired
@@ -372,6 +402,12 @@
         } catch (e) {}
       }, [items]);
 
+      useEffect(() => {
+        try {
+          localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(customCategories));
+        } catch (e) {}
+      }, [customCategories]);
+
       // Connexion et écoute temps réel Firebase Firestore
       useEffect(() => {
         const cfg = parseFirebaseConfig(fbConfigStr);
@@ -401,6 +437,18 @@
           const db = firebase.firestore();
           dbRef.current = db;
 
+          const unsubCats = db.collection(META_COLLECTION_NAME).doc(CATEGORIES_DOC_ID).onSnapshot(
+            (docSnap) => {
+              if (docSnap.exists) {
+                const data = docSnap.data();
+                if (Array.isArray(data.categories)) {
+                  setCustomCategories(data.categories);
+                }
+              }
+            },
+            () => {}
+          );
+
           unsubscribe = db.collection(COLLECTION_NAME).onSnapshot(
             (snapshot) => {
               const cloudItems = [];
@@ -425,6 +473,7 @@
 
         return () => {
           if (typeof unsubscribe === 'function') unsubscribe();
+          if (typeof unsubCats === 'function') unsubCats();
         };
       }, [fbConfigStr]);
 
@@ -606,9 +655,59 @@
       };
 
       const handleCategoryChangeInForm = (catId) => {
-        const cat = CATEGORIES.find((c) => c.id === catId);
+        const cat = allCategories.find((c) => c.id === catId);
         const nextExpiry = !editingItem && cat ? addMonthsISO(form.addedDate || todayISO(), cat.defaultMonths) : form.expiryDate;
         setForm((f) => ({ ...f, category: catId, expiryDate: nextExpiry }));
+      };
+
+      const handleAddCategory = async (e) => {
+        e.preventDefault();
+        const trimmed = newCatName.trim();
+        if (!trimmed) return;
+        if (allCategories.some((c) => c.id.toLowerCase() === trimmed.toLowerCase())) {
+          alert('Cette catégorie existe déjà.');
+          return;
+        }
+        const entry = {
+          id: trimmed,
+          label: trimmed,
+          emoji: (newCatEmoji || '📦').trim(),
+          defaultMonths: Math.max(1, Number(newCatMonths) || 6)
+        };
+        const nextCustom = [...customCategories, entry];
+        setCustomCategories(nextCustom);
+        setNewCatName('');
+        setNewCatMonths(6);
+        showToast('Catégorie ajoutée');
+
+        if (dbRef.current && syncStatus === 'synced') {
+          try {
+            await dbRef.current.collection(META_COLLECTION_NAME).doc(CATEGORIES_DOC_ID).set(
+              { categories: nextCustom, updatedAt: Date.now() },
+              { merge: true }
+            );
+          } catch (err) {
+            console.error('Erreur sync catégorie:', err);
+          }
+        }
+      };
+
+      const handleDeleteCustomCategory = async (catId) => {
+        const nextCustom = customCategories.filter((c) => c.id !== catId);
+        setCustomCategories(nextCustom);
+        if (categoryFilter === catId) setCategoryFilter('ALL');
+        showToast('Catégorie personnalisée supprimée');
+
+        if (dbRef.current && syncStatus === 'synced') {
+          try {
+            await dbRef.current.collection(META_COLLECTION_NAME).doc(CATEGORIES_DOC_ID).set(
+              { categories: nextCustom, updatedAt: Date.now() },
+              { merge: true }
+            );
+          } catch (err) {
+            console.error('Erreur sync suppression catégorie:', err);
+          }
+        }
       };
 
       const openCloudModal = () => {
@@ -762,10 +861,18 @@
                   className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                 >
                   <option value="ALL">Toutes catégories</option>
-                  {CATEGORIES.map((c) => (
+                  {allCategories.map((c) => (
                     <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  onClick={() => setCatModalOpen(true)}
+                  title="Gérer ou ajouter une catégorie"
+                  className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition"
+                >
+                  ＋ Catégorie
+                </button>
 
                 <select
                   value={sortBy}
@@ -819,7 +926,7 @@
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="text-2xl shrink-0">{getCategoryEmoji(item.category)}</span>
+                            <span className="text-2xl shrink-0">{getCategoryEmoji(item.category, allCategories)}</span>
                             <div className="min-w-0">
                               <h3 className="font-semibold text-slate-900 truncate">{item.name}</h3>
                               <p className="text-xs text-slate-500 truncate">{item.category}</p>
@@ -907,7 +1014,7 @@
                         <tr key={item.id} className="hover:bg-slate-50/80 transition">
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-2">
-                              <span>{getCategoryEmoji(item.category)}</span>
+                              <span>{getCategoryEmoji(item.category, allCategories)}</span>
                               <div>
                                 <div className="font-medium text-slate-900">{item.name}</div>
                                 <div className="text-xs text-slate-400">{item.category}</div>
@@ -977,7 +1084,7 @@
                             if (!expiryManuallyEdited) {
                               updated.expiryDate = addMonthsISO(prev.addedDate || todayISO(), rule.months);
                             }
-                            if (rule.categoryId && CATEGORIES.some((c) => c.id === rule.categoryId)) {
+                            if (rule.categoryId && allCategories.some((c) => c.id === rule.categoryId)) {
                               updated.category = rule.categoryId;
                             }
                           }
@@ -1017,7 +1124,7 @@
                       onChange={(e) => handleCategoryChangeInForm(e.target.value)}
                       className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                     >
-                      {CATEGORIES.map((c) => (
+                      {allCategories.map((c) => (
                         <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>
                       ))}
                     </select>
