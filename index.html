@@ -43,6 +43,7 @@
   <!-- Firebase (Compat SDK pour usage simple en un seul fichier HTML) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased selection:bg-sky-200 selection:text-sky-900">
   <div id="root"></div>
@@ -332,6 +333,13 @@
       const [syncStatus, setSyncStatus] = useState('local'); // local | connecting | synced | error
       const [syncError, setSyncError] = useState('');
       const dbRef = useRef(null);
+      const authRef = useRef(null);
+      const [authUser, setAuthUser] = useState(null);
+      const [authModalOpen, setAuthModalOpen] = useState(false);
+      const [authEmail, setAuthEmail] = useState('');
+      const [authPassword, setAuthPassword] = useState('');
+      const [authError, setAuthError] = useState('');
+      const [authLoading, setAuthLoading] = useState(false);
 
       const [customCategories, setCustomCategories] = useState(() => {
         try {
@@ -408,72 +416,108 @@
         } catch (e) {}
       }, [customCategories]);
 
-      // Connexion et écoute temps réel Firebase Firestore
+      // Connexion Firebase Auth + écoute temps réel Firestore
       useEffect(() => {
         const cfg = parseFirebaseConfig(fbConfigStr);
         if (!cfg) {
           dbRef.current = null;
+          authRef.current = null;
+          setAuthUser(null);
           setSyncStatus('local');
           setSyncError('');
           return;
         }
 
-        let unsubscribe = null;
+        let unsubItems = null;
+        let unsubCats = null;
+        let unsubAuth = null;
+        let cancelled = false;
+
         setSyncStatus('connecting');
         setSyncError('');
 
-        try {
-          if (!firebase.apps.length) {
-            firebase.initializeApp(cfg);
-          } else {
-            // Vérifie si le projet correspond
-            const currentProj = firebase.app().options?.projectId;
-            if (currentProj !== cfg.projectId) {
-              firebase.app().delete().then(() => {
+        const setupFirebase = async () => {
+          try {
+            if (!firebase.apps.length) {
+              firebase.initializeApp(cfg);
+            } else {
+              const currentProj = firebase.app().options?.projectId;
+              if (currentProj !== cfg.projectId) {
+                await firebase.app().delete();
                 firebase.initializeApp(cfg);
-              });
-            }
-          }
-          const db = firebase.firestore();
-          dbRef.current = db;
-
-          const unsubCats = db.collection(META_COLLECTION_NAME).doc(CATEGORIES_DOC_ID).onSnapshot(
-            (docSnap) => {
-              if (docSnap.exists) {
-                const data = docSnap.data();
-                if (Array.isArray(data.categories)) {
-                  setCustomCategories(data.categories);
-                }
               }
-            },
-            () => {}
-          );
-
-          unsubscribe = db.collection(COLLECTION_NAME).onSnapshot(
-            (snapshot) => {
-              const cloudItems = [];
-              snapshot.forEach((doc) => {
-                cloudItems.push({ ...doc.data(), id: doc.id });
-              });
-              setItems(cloudItems);
-              setSyncStatus('synced');
-              setSyncError('');
-            },
-            (err) => {
-              console.error('Firestore error:', err);
-              setSyncStatus('error');
-              setSyncError(err.message || 'Erreur de connexion Firestore');
             }
-          );
-        } catch (err) {
-          console.error('Firebase init error:', err);
-          setSyncStatus('error');
-          setSyncError(err.message || 'Configuration Firebase invalide');
-        }
+            if (cancelled) return;
+
+            const auth = firebase.auth();
+            const db = firebase.firestore();
+            authRef.current = auth;
+            dbRef.current = db;
+
+            unsubAuth = auth.onAuthStateChanged(
+              (user) => {
+                if (cancelled) return;
+                setAuthUser(user || null);
+
+                if (typeof unsubItems === 'function') { unsubItems(); unsubItems = null; }
+                if (typeof unsubCats === 'function') { unsubCats(); unsubCats = null; }
+
+                if (!user) {
+                  setSyncStatus('local');
+                  setSyncError('');
+                  return;
+                }
+
+                setSyncStatus('connecting');
+                unsubCats = db.collection(META_COLLECTION_NAME).doc(CATEGORIES_DOC_ID).onSnapshot(
+                  (docSnap) => {
+                    if (docSnap.exists) {
+                      const data = docSnap.data();
+                      if (Array.isArray(data.categories)) {
+                        setCustomCategories(data.categories);
+                      }
+                    }
+                  },
+                  () => {}
+                );
+
+                unsubItems = db.collection(COLLECTION_NAME).onSnapshot(
+                  (snapshot) => {
+                    const cloudItems = [];
+                    snapshot.forEach((doc) => {
+                      cloudItems.push({ ...doc.data(), id: doc.id });
+                    });
+                    setItems(cloudItems);
+                    setSyncStatus('synced');
+                    setSyncError('');
+                  },
+                  (err) => {
+                    console.error('Firestore error:', err);
+                    setSyncStatus('error');
+                    setSyncError(err.message || 'Accès refusé ou erreur Firestore');
+                  }
+                );
+              },
+              (err) => {
+                console.error('Auth error:', err);
+                setSyncStatus('error');
+                setSyncError(err.message || 'Erreur authentification');
+              }
+            );
+          } catch (err) {
+            console.error('Firebase init error:', err);
+            setSyncStatus('error');
+            setSyncError(err.message || 'Configuration Firebase invalide');
+          }
+        };
+
+        setupFirebase();
 
         return () => {
-          if (typeof unsubscribe === 'function') unsubscribe();
+          cancelled = true;
+          if (typeof unsubItems === 'function') unsubItems();
           if (typeof unsubCats === 'function') unsubCats();
+          if (typeof unsubAuth === 'function') unsubAuth();
         };
       }, [fbConfigStr]);
 
@@ -715,6 +759,36 @@
         setCloudModalOpen(true);
       };
 
+      const handleSignIn = async (e) => {
+        e.preventDefault();
+        if (!authRef.current) {
+          setAuthError('Configurez d\'abord Firebase dans « Cloud ».');
+          return;
+        }
+        setAuthLoading(true);
+        setAuthError('');
+        try {
+          await authRef.current.signInWithEmailAndPassword(authEmail.trim(), authPassword);
+          setAuthPassword('');
+          setAuthModalOpen(false);
+          showToast('Connexion familiale réussie');
+        } catch (err) {
+          setAuthError(err.message || 'Identifiants invalides');
+        } finally {
+          setAuthLoading(false);
+        }
+      };
+
+      const handleSignOut = async () => {
+        if (!authRef.current) return;
+        try {
+          await authRef.current.signOut();
+          showToast('Déconnecté du cloud');
+        } catch (err) {
+          alert('Erreur déconnexion : ' + err.message);
+        }
+      };
+
       const saveCloudConfig = () => {
         const trimmed = configDraft.trim();
         if (!trimmed) {
@@ -762,6 +836,27 @@
                       <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
                       {statusBadge.text}
                     </button>
+                    {parseFirebaseConfig(fbConfigStr) && (
+                      authUser ? (
+                        <button
+                          onClick={handleSignOut}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition"
+                          title={`Connecté : ${authUser.email || ''}`}
+                        >
+                          <span>🔒</span>
+                          <span className="max-w-[8rem] truncate">{authUser.email || 'Compte'}</span>
+                          <span className="text-slate-400">· Déconnexion</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => { setAuthError(''); setAuthModalOpen(true); }}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 transition"
+                        >
+                          <span>🔑</span>
+                          <span>Connexion</span>
+                        </button>
+                      )
+                    )}
                   </div>
                   <p className="text-xs text-slate-500 hidden sm:block">Gestionnaire de congélateur &amp; dates limites</p>
                 </div>
@@ -1438,6 +1533,72 @@
                     );
                   })}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal Connexion Familiale (Firebase Auth) */}
+          {authModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+              <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Connexion familiale</h2>
+                    <p className="text-[11px] text-slate-500">Accès réservé aux comptes autorisés dans Firebase Auth</p>
+                  </div>
+                  <button
+                    onClick={() => setAuthModalOpen(false)}
+                    className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form onSubmit={handleSignIn} className="p-5 space-y-3.5 text-xs">
+                  {authError && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700">
+                      {authError}
+                    </div>
+                  )}
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Adresse e-mail</label>
+                    <input
+                      type="email"
+                      required
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      placeholder="famille@exemple.fr"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Mot de passe</label>
+                    <input
+                      type="password"
+                      required
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                  </div>
+                  <div className="pt-2 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAuthModalOpen(false)}
+                      className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="px-4 py-2 text-xs font-semibold rounded-xl bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-60"
+                    >
+                      {authLoading ? 'Connexion…' : 'Se connecter'}
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           )}
