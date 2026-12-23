@@ -69,62 +69,119 @@
     const FREEZING_GUIDE = [
       {
         category: '🥩 Viandes & Volailles',
+        categoryId: 'Viandes & Poissons',
         items: [
-          { name: 'Viande hachée', duration: '2 à 3 mois' },
-          { name: 'Saucisses, chair à saucisse', duration: '1 à 2 mois' },
-          { name: 'Porc, veau, agneau (rôtis, côtes)', duration: '6 à 8 mois' },
-          { name: 'Bœuf (steaks, rôtis, bourguignon)', duration: '8 à 12 mois' },
-          { name: 'Volaille entière', duration: '10 à 12 mois' },
-          { name: 'Volaille découpée (filets, cuisses)', duration: '6 à 9 mois' },
-          { name: 'Abats (foie, rognons)', duration: '3 à 4 mois' }
+          { name: 'Viande hachée', duration: '2 à 3 mois', months: 3, keywords: ['viande hachee', 'hachee', 'steak hache', 'boeuf hache', 'bœuf hache'] },
+          { name: 'Saucisses, chair à saucisse', duration: '1 à 2 mois', months: 2, keywords: ['saucisse', 'saucisses', 'chipolata', 'merguez', 'chair a saucisse'] },
+          { name: 'Porc, veau, agneau (rôtis, côtes)', duration: '6 à 8 mois', months: 7, keywords: ['porc', 'veau', 'agneau', 'cote de porc', 'roti de porc', 'echine'] },
+          { name: 'Bœuf (steaks, rôtis, bourguignon)', duration: '8 à 12 mois', months: 10, keywords: ['boeuf', 'bœuf', 'steak', 'entrecote', 'roti de boeuf', 'bourguignon'] },
+          { name: 'Volaille entière', duration: '10 à 12 mois', months: 12, keywords: ['poulet entier', 'volaille entiere', 'dinde entiere', 'canard entier'] },
+          { name: 'Volaille découpée (filets, cuisses)', duration: '6 à 9 mois', months: 8, keywords: ['poulet', 'filet de poulet', 'cuisse de poulet', 'blanc de poulet', 'volaille', 'dinde', 'canard'] },
+          { name: 'Abats (foie, rognons)', duration: '3 à 4 mois', months: 4, keywords: ['abat', 'abats', 'foie', 'rognons', 'langue', 'ris'] }
         ]
       },
       {
         category: '🐟 Poissons & Fruits de mer',
+        categoryId: 'Viandes & Poissons',
         items: [
-          { name: 'Poissons gras (saumon, maquereau, sardine)', duration: '2 à 3 mois' },
-          { name: 'Poissons maigres (cabillaud, colin, sole)', duration: '4 à 6 mois' },
-          { name: 'Crustacés cuits (crevettes, crabes)', duration: '2 à 3 mois' },
-          { name: 'Coquillages décortiqués (Saint-Jacques)', duration: '3 à 4 mois' }
+          { name: 'Poissons gras (saumon, maquereau, sardine)', duration: '2 à 3 mois', months: 3, keywords: ['saumon', 'maquereau', 'sardine', 'thon', 'truite', 'hareng', 'poisson gras'] },
+          { name: 'Poissons maigres (cabillaud, colin, sole)', duration: '4 à 6 mois', months: 5, keywords: ['cabillaud', 'colin', 'lieu', 'sole', 'merlu', 'dorade', 'bar', 'poisson'] },
+          { name: 'Crustacés cuits (crevettes, crabes)', duration: '2 à 3 mois', months: 3, keywords: ['crevette', 'crevettes', 'crabe', 'langoustine', 'homard', ' gambas'] },
+          { name: 'Coquillages décortiqués (Saint-Jacques)', duration: '3 à 4 mois', months: 4, keywords: ['saint-jacques', 'saint jacques', 'noix de saint jacques', 'moule', 'moules', 'bulot'] }
         ]
       },
       {
         category: '🥦 Légumes & Fruits',
+        categoryId: 'Légumes',
         items: [
-          { name: 'Légumes blanchis (haricots, petits pois, brocolis)', duration: '8 à 12 mois' },
-          { name: 'Champignons cuits ou blanchis', duration: '6 à 8 mois' },
-          { name: 'Fruits rouges et fruits découpés', duration: '8 à 12 mois' },
-          { name: 'Herbes aromatiques ciselées', duration: '4 à 6 mois' }
+          { name: 'Légumes blanchis (haricots, petits pois, brocolis)', duration: '8 à 12 mois', months: 10, keywords: ['haricot', 'haricots', 'petit pois', 'petits pois', 'brocoli', 'brocolis', 'epinard', 'epinards', 'carotte', 'carottes', 'courgette', 'courgettes', 'chou', 'legume', 'legumes'] },
+          { name: 'Champignons cuits ou blanchis', duration: '6 à 8 mois', months: 7, keywords: ['champignon', 'champignons', 'cepe', 'girolle', 'chanterelle', 'morille'] },
+          { name: 'Fruits rouges et fruits découpés', duration: '8 à 12 mois', months: 10, keywords: ['framboise', 'framboises', 'fraise', 'fraises', 'myrtille', 'myrtilles', 'mure', 'mures', 'mangue', 'ananas', 'fruit', 'fruits'] },
+          { name: 'Herbes aromatiques ciselées', duration: '4 à 6 mois', months: 5, keywords: ['persil', 'coriandre', 'ciboulette', 'basilic', 'aneth', 'menthe', 'estragon', 'herbe', 'herbes'] }
         ]
       },
       {
         category: '🍲 Plats préparés & Soupes',
+        categoryId: 'Plats préparés',
         items: [
-          { name: 'Plats en sauce maison (bolognaise, bœuf bourguignon)', duration: '2 à 3 mois' },
-          { name: 'Soupes, potages et veloutés', duration: '3 à 4 mois' },
-          { name: 'Quiches, tartes salées et pizzas', duration: '2 à 3 mois' },
-          { name: 'Bouillons maison', duration: '4 à 6 mois' }
+          { name: 'Plats en sauce maison (bolognaise, bœuf bourguignon)', duration: '2 à 3 mois', months: 3, keywords: ['bolognaise', 'plat prepare', 'gratin', 'lasagne', 'lasagnes', 'curry', 'chili', 'hachis parmentier', 'blanquette', 'sauce'] },
+          { name: 'Soupes, potages et veloutés', duration: '3 à 4 mois', months: 4, keywords: ['soupe', 'potage', 'veloute', 'mouline', 'potimarron'] },
+          { name: 'Quiches, tartes salées et pizzas', duration: '2 à 3 mois', months: 3, keywords: ['quiche', 'pizza', 'pizzas', 'tarte salee', 'empanada', 'chausson'] },
+          { name: 'Bouillons maison', duration: '4 à 6 mois', months: 5, keywords: ['bouillon', 'fond', 'fumet'] }
         ]
       },
       {
         category: '🥖 Pains, Pâtisseries & Desserts',
+        categoryId: 'Pains & Pâtisseries',
         items: [
-          { name: 'Pain, baguettes, pains de mie', duration: '1 à 3 mois' },
-          { name: 'Viennoiseries (croissants, brioches)', duration: '1 à 2 mois' },
-          { name: 'Pâtes à tarte crues (brisée, sablée, feuilletée)', duration: '2 à 3 mois' },
-          { name: 'Gâteaux secs / cakes', duration: '3 à 4 mois' },
-          { name: 'Glaces et sorbets maison', duration: '2 à 3 mois' }
+          { name: 'Pain, baguettes, pains de mie', duration: '1 à 3 mois', months: 2, keywords: ['pain', 'baguette', 'baguettes', 'pain de mie', 'petit pain'] },
+          { name: 'Viennoiseries (croissants, brioches)', duration: '1 à 2 mois', months: 2, keywords: ['croissant', 'croissants', 'brioche', 'brioches', 'pain au chocolat', 'chocolatine'] },
+          { name: 'Pâtes à tarte crues (brisée, sablée, feuilletée)', duration: '2 à 3 mois', months: 3, keywords: ['pate brisee', 'pate feuilletee', 'pate sablee', 'pate a tarte', 'pate a pizza'] },
+          { name: 'Gâteaux secs / cakes', duration: '3 à 4 mois', months: 4, keywords: ['gateau', 'cake', 'cakes', 'madeleine', 'cookie', 'cookies', 'brownie', 'muffin'] },
+          { name: 'Glaces et sorbets maison', duration: '2 à 3 mois', months: 3, keywords: ['glace', 'glaces', 'sorbet', 'sorbets', 'creme glacee', 'esquimau'] }
         ]
       },
       {
         category: '🧀 Produits laitiers',
+        categoryId: 'Autres',
         items: [
-          { name: 'Beurre doux', duration: '6 à 8 mois' },
-          { name: 'Beurre demi-sel', duration: '3 à 4 mois' },
-          { name: 'Fromages à pâte dure ou râpés', duration: '3 à 6 mois' }
+          { name: 'Beurre doux', duration: '6 à 8 mois', months: 7, keywords: ['beurre doux', 'beurre'] },
+          { name: 'Beurre demi-sel', duration: '3 à 4 mois', months: 4, keywords: ['beurre demi-sel', 'demi-sel', 'demi sel'] },
+          { name: 'Fromages à pâte dure ou râpés', duration: '3 à 6 mois', months: 5, keywords: ['fromage', 'gruyere', 'emmental', 'comte', 'parmesan', 'cheddar', 'rape'] }
         ]
       }
     ];
+
+    function normalizeTextFR(str) {
+      return (str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function matchFreezingRule(name) {
+      const norm = normalizeTextFR(name);
+      if (!norm || norm.length < 2) return null;
+
+      let bestMatch = null;
+      let bestScore = 0;
+
+      for (const section of FREEZING_GUIDE) {
+        for (const entry of section.items) {
+          const keywords = entry.keywords || [];
+          for (const kw of keywords) {
+            const normKw = normalizeTextFR(kw).trim();
+            if (!normKw) continue;
+
+            // Match exact ou mot entier
+            const paddedNorm = ` ${norm} `;
+            const paddedKw = ` ${normKw} `;
+            let score = 0;
+            if (paddedNorm.includes(paddedKw)) {
+              score = normKw.length * 10 + 50;
+            } else if (normKw.length >= 4 && norm.includes(normKw)) {
+              score = normKw.length * 6;
+            }
+
+            if (score > bestScore) {
+              bestScore = score;
+              bestMatch = {
+                guideName: entry.name,
+                category: section.category,
+                categoryId: section.categoryId,
+                duration: entry.duration,
+                months: entry.months,
+                matchedKeyword: normKw
+              };
+            }
+          }
+        }
+      }
+      return bestMatch;
+    }
 
     function addMonthsISO(dateStr, months) {
       const d = dateStr ? new Date(dateStr + 'T12:00:00') : new Date();
@@ -296,6 +353,12 @@
       });
 
       const [form, setForm] = useState(emptyForm);
+      const [expiryManuallyEdited, setExpiryManuallyEdited] = useState(false);
+
+      const matchedRule = useMemo(() => {
+        if (!modalOpen) return null;
+        return matchFreezingRule(form.name);
+      }, [modalOpen, form.name]);
 
       const showToast = (msg) => {
         setToast(msg);
@@ -403,12 +466,14 @@
 
       const openAddModal = () => {
         setEditingItem(null);
+        setExpiryManuallyEdited(false);
         setForm(emptyForm());
         setModalOpen(true);
       };
 
       const openEditModal = (item) => {
         setEditingItem(item);
+        setExpiryManuallyEdited(true);
         setForm({
           name: item.name || '',
           category: item.category || 'Autres',
@@ -903,10 +968,46 @@
                       type="text"
                       required
                       value={form.name}
-                      onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      placeholder="Ex : Filets de poulet, Soupe potimarron..."
+                      onChange={(e) => {
+                        const nextName = e.target.value;
+                        const rule = matchFreezingRule(nextName);
+                        setForm((prev) => {
+                          const updated = { ...prev, name: nextName };
+                          if (rule && !editingItem) {
+                            if (!expiryManuallyEdited) {
+                              updated.expiryDate = addMonthsISO(prev.addedDate || todayISO(), rule.months);
+                            }
+                            if (rule.categoryId && CATEGORIES.some((c) => c.id === rule.categoryId)) {
+                              updated.category = rule.categoryId;
+                            }
+                          }
+                          return updated;
+                        });
+                      }}
+                      placeholder="Ex : Filets de poulet, Soupe potimarron, Saumon..."
                       className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
                     />
+                    {matchedRule && !editingItem && (
+                      <div className="mt-1.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800">
+                        <span>
+                          ✨ Reconnu : <strong>{matchedRule.guideName}</strong> ({matchedRule.duration})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExpiryManuallyEdited(false);
+                            setForm((prev) => ({
+                              ...prev,
+                              expiryDate: addMonthsISO(prev.addedDate || todayISO(), matchedRule.months),
+                              category: matchedRule.categoryId || prev.category
+                            }));
+                          }}
+                          className="shrink-0 font-semibold underline hover:text-sky-950"
+                        >
+                          Appliquer
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -952,7 +1053,16 @@
                       <input
                         type="date"
                         value={form.addedDate}
-                        onChange={(e) => setForm({ ...form, addedDate: e.target.value })}
+                        onChange={(e) => {
+                          const nextAdded = e.target.value;
+                          setForm((prev) => {
+                            const updated = { ...prev, addedDate: nextAdded };
+                            if (!editingItem && !expiryManuallyEdited && matchedRule) {
+                              updated.expiryDate = addMonthsISO(nextAdded || todayISO(), matchedRule.months);
+                            }
+                            return updated;
+                          });
+                        }}
                         className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
                       />
                     </div>
@@ -961,7 +1071,10 @@
                       <input
                         type="date"
                         value={form.expiryDate}
-                        onChange={(e) => setForm({ ...form, expiryDate: e.target.value })}
+                        onChange={(e) => {
+                          setExpiryManuallyEdited(true);
+                          setForm({ ...form, expiryDate: e.target.value });
+                        }}
                         className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
                       />
                     </div>
