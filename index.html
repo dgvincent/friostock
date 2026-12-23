@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>FrioStock — Gestion de congélateur</title>
-  <meta name="description" content="Application web autonome pour gérer l'inventaire et les dates limites de votre congélateur." />
+  <meta name="description" content="Application web autonome pour gérer l'inventaire et les dates limites de votre congélateur, avec synchronisation multi-appareils." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="FrioStock" />
@@ -36,9 +36,13 @@
       padding-bottom: env(safe-area-inset-bottom);
     }
   </style>
+  <!-- React & Babel -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Firebase (Compat SDK pour usage simple en un seul fichier HTML) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased selection:bg-sky-200 selection:text-sky-900">
   <div id="root"></div>
@@ -46,7 +50,10 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef } = React;
 
-    const STORAGE_KEY = 'friostock_items_v1';
+    // Clés de stockage local
+    const STORAGE_KEY = 'friostock_items_v2';
+    const FIREBASE_CONFIG_KEY = 'friostock_firebase_config_v1';
+    const COLLECTION_NAME = 'friostock_items';
 
     const CATEGORIES = [
       { id: 'Viandes & Poissons', label: 'Viandes & Poissons', emoji: '🥩', defaultMonths: 6 },
@@ -57,14 +64,6 @@
       { id: 'Glaces & Desserts', label: 'Glaces & Desserts', emoji: '🍨', defaultMonths: 6 },
       { id: 'Herbes & Sauces', label: 'Herbes & Sauces', emoji: '🌿', defaultMonths: 4 },
       { id: 'Autres', label: 'Autres', emoji: '📦', defaultMonths: 6 }
-    ];
-
-    const COMPARTMENTS = [
-      'Tiroir 1 (Haut)',
-      'Tiroir 2 (Milieu)',
-      'Tiroir 3 (Bas)',
-      'Balconnet porte',
-      'Autre zone'
     ];
 
     function addMonthsISO(dateStr, months) {
@@ -105,7 +104,6 @@
           category: 'Viandes & Poissons',
           quantity: 4,
           unit: 'portions',
-          compartment: 'Tiroir 1 (Haut)',
           addedDate: addMonthsISO(now, -2),
           expiryDate: addMonthsISO(now, 0),
           notes: 'Emballés sous vide individuellement'
@@ -116,7 +114,6 @@
           category: 'Légumes',
           quantity: 2,
           unit: 'sachets',
-          compartment: 'Tiroir 2 (Milieu)',
           addedDate: addMonthsISO(now, -3),
           expiryDate: addMonthsISO(now, 6),
           notes: 'Du jardin, blanchis 3 min'
@@ -127,7 +124,6 @@
           category: 'Plats préparés',
           quantity: 3,
           unit: 'bocaux',
-          compartment: 'Tiroir 3 (Bas)',
           addedDate: addMonthsISO(now, -4),
           expiryDate: new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10),
           notes: 'À vérifier avant réchauffage'
@@ -138,7 +134,6 @@
           category: 'Pains & Pâtisseries',
           quantity: 2,
           unit: 'unités',
-          compartment: 'Tiroir 1 (Haut)',
           addedDate: now,
           expiryDate: addMonthsISO(now, 2),
           notes: 'Coupées en demi-baguettes'
@@ -149,7 +144,6 @@
           category: 'Fruits',
           quantity: 1,
           unit: 'boîte',
-          compartment: 'Tiroir 2 (Milieu)',
           addedDate: addMonthsISO(now, -1),
           expiryDate: addMonthsISO(now, 8),
           notes: 'Pour tartes ou smoothies'
@@ -189,6 +183,14 @@
       };
     }
 
+    function parseFirebaseConfig(raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+      } catch (e) {}
+      return null;
+    }
+
     function App() {
       const [items, setItems] = useState(() => {
         try {
@@ -198,12 +200,26 @@
         return createDemoItems();
       });
 
+      const [fbConfigStr, setFbConfigStr] = useState(() => {
+        try {
+          return localStorage.getItem(FIREBASE_CONFIG_KEY) || '';
+        } catch (e) {
+          return '';
+        }
+      });
+      const [syncStatus, setSyncStatus] = useState('local'); // local | connecting | synced | error
+      const [syncError, setSyncError] = useState('');
+      const dbRef = useRef(null);
+
       const [search, setSearch] = useState('');
       const [categoryFilter, setCategoryFilter] = useState('ALL');
       const [statusFilter, setStatusFilter] = useState('ALL'); // ALL | soon | expired
       const [sortBy, setSortBy] = useState('expiry'); // expiry | name | added
       const [viewMode, setViewMode] = useState('grid'); // grid | list
+
       const [modalOpen, setModalOpen] = useState(false);
+      const [cloudModalOpen, setCloudModalOpen] = useState(false);
+      const [configDraft, setConfigDraft] = useState('');
       const [editingItem, setEditingItem] = useState(null);
       const [toast, setToast] = useState('');
       const fileInputRef = useRef(null);
@@ -213,7 +229,6 @@
         category: 'Plats préparés',
         quantity: 1,
         unit: 'unités',
-        compartment: 'Tiroir 1 (Haut)',
         addedDate: todayISO(),
         expiryDate: addMonthsISO(todayISO(), 3),
         notes: ''
@@ -221,16 +236,73 @@
 
       const [form, setForm] = useState(emptyForm);
 
+      const showToast = (msg) => {
+        setToast(msg);
+        setTimeout(() => setToast(''), 2800);
+      };
+
+      // Persistance locale de secours
       useEffect(() => {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
         } catch (e) {}
       }, [items]);
 
-      const showToast = (msg) => {
-        setToast(msg);
-        setTimeout(() => setToast(''), 2800);
-      };
+      // Connexion et écoute temps réel Firebase Firestore
+      useEffect(() => {
+        const cfg = parseFirebaseConfig(fbConfigStr);
+        if (!cfg) {
+          dbRef.current = null;
+          setSyncStatus('local');
+          setSyncError('');
+          return;
+        }
+
+        let unsubscribe = null;
+        setSyncStatus('connecting');
+        setSyncError('');
+
+        try {
+          if (!firebase.apps.length) {
+            firebase.initializeApp(cfg);
+          } else {
+            // Vérifie si le projet correspond
+            const currentProj = firebase.app().options?.projectId;
+            if (currentProj !== cfg.projectId) {
+              firebase.app().delete().then(() => {
+                firebase.initializeApp(cfg);
+              });
+            }
+          }
+          const db = firebase.firestore();
+          dbRef.current = db;
+
+          unsubscribe = db.collection(COLLECTION_NAME).onSnapshot(
+            (snapshot) => {
+              const cloudItems = [];
+              snapshot.forEach((doc) => {
+                cloudItems.push({ ...doc.data(), id: doc.id });
+              });
+              setItems(cloudItems);
+              setSyncStatus('synced');
+              setSyncError('');
+            },
+            (err) => {
+              console.error('Firestore error:', err);
+              setSyncStatus('error');
+              setSyncError(err.message || 'Erreur de connexion Firestore');
+            }
+          );
+        } catch (err) {
+          console.error('Firebase init error:', err);
+          setSyncStatus('error');
+          setSyncError(err.message || 'Configuration Firebase invalide');
+        }
+
+        return () => {
+          if (typeof unsubscribe === 'function') unsubscribe();
+        };
+      }, [fbConfigStr]);
 
       const stats = useMemo(() => {
         let soon = 0;
@@ -256,7 +328,7 @@
               if (statusFilter === 'expired' && s.key !== 'expired') return false;
             }
             if (q) {
-              const hay = `${it.name} ${it.category} ${it.compartment} ${it.notes || ''}`.toLowerCase();
+              const hay = `${it.name} ${it.category} ${it.notes || ''}`.toLowerCase();
               if (!hay.includes(q)) return false;
             }
             return true;
@@ -276,40 +348,92 @@
 
       const openEditModal = (item) => {
         setEditingItem(item);
-        setForm({ ...item });
+        setForm({
+          name: item.name || '',
+          category: item.category || 'Autres',
+          quantity: item.quantity ?? 1,
+          unit: item.unit || 'unités',
+          addedDate: item.addedDate || todayISO(),
+          expiryDate: item.expiryDate || '',
+          notes: item.notes || ''
+        });
         setModalOpen(true);
       };
 
-      const handleSubmit = (e) => {
+      const handleSubmit = async (e) => {
         e.preventDefault();
         if (!form.name.trim()) return;
-        const cleanItem = {
-          ...form,
+        const cleanData = {
           name: form.name.trim(),
+          category: form.category,
           quantity: Math.max(0, Number(form.quantity) || 1),
-          notes: (form.notes || '').trim()
+          unit: (form.unit || 'unités').trim(),
+          addedDate: form.addedDate || todayISO(),
+          expiryDate: form.expiryDate || '',
+          notes: (form.notes || '').trim(),
+          updatedAt: Date.now()
         };
-        if (editingItem) {
-          setItems((prev) => prev.map((it) => (it.id === editingItem.id ? { ...cleanItem, id: editingItem.id } : it)));
-          showToast('Aliment mis à jour');
+
+        if (dbRef.current && syncStatus === 'synced') {
+          try {
+            if (editingItem) {
+              await dbRef.current.collection(COLLECTION_NAME).doc(editingItem.id).set(cleanData);
+              showToast('Aliment mis à jour (synchronisé)');
+            } else {
+              await dbRef.current.collection(COLLECTION_NAME).add(cleanData);
+              showToast('Aliment ajouté (synchronisé)');
+            }
+          } catch (err) {
+            alert('Erreur lors de la sauvegarde cloud : ' + err.message);
+          }
         } else {
-          setItems((prev) => [{ ...cleanItem, id: 'item-' + Date.now() }, ...prev]);
-          showToast('Aliment ajouté au congélateur');
+          if (editingItem) {
+            setItems((prev) => prev.map((it) => (it.id === editingItem.id ? { ...cleanData, id: editingItem.id } : it)));
+            showToast('Aliment mis à jour (local)');
+          } else {
+            setItems((prev) => [{ ...cleanData, id: 'item-' + Date.now() }, ...prev]);
+            showToast('Aliment ajouté (local)');
+          }
         }
         setModalOpen(false);
       };
 
-      const handleDelete = (id) => {
-        setItems((prev) => prev.filter((it) => it.id !== id));
-        showToast('Aliment supprimé');
+      const handleDelete = async (id) => {
+        if (dbRef.current && syncStatus === 'synced') {
+          try {
+            await dbRef.current.collection(COLLECTION_NAME).doc(id).delete();
+            showToast('Aliment supprimé (synchronisé)');
+          } catch (err) {
+            alert('Erreur suppression cloud : ' + err.message);
+          }
+        } else {
+          setItems((prev) => prev.filter((it) => it.id !== id));
+          showToast('Aliment supprimé (local)');
+        }
       };
 
-      const adjustQty = (id, delta) => {
-        setItems((prev) =>
-          prev
-            .map((it) => (it.id === id ? { ...it, quantity: Math.max(0, (Number(it.quantity) || 0) + delta) } : it))
-            .filter((it) => it.quantity > 0)
-        );
+      const adjustQty = async (id, delta) => {
+        const target = items.find((it) => it.id === id);
+        if (!target) return;
+        const nextQty = Math.max(0, (Number(target.quantity) || 0) + delta);
+
+        if (dbRef.current && syncStatus === 'synced') {
+          try {
+            if (nextQty <= 0) {
+              await dbRef.current.collection(COLLECTION_NAME).doc(id).delete();
+            } else {
+              await dbRef.current.collection(COLLECTION_NAME).doc(id).update({ quantity: nextQty, updatedAt: Date.now() });
+            }
+          } catch (err) {
+            alert('Erreur mise à jour cloud : ' + err.message);
+          }
+        } else {
+          setItems((prev) =>
+            prev
+              .map((it) => (it.id === id ? { ...it, quantity: nextQty } : it))
+              .filter((it) => it.quantity > 0)
+          );
+        }
       };
 
       const handleExport = () => {
@@ -327,12 +451,23 @@
         const file = e.target.files?.[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = () => {
+        reader.onload = async () => {
           try {
             const parsed = JSON.parse(String(reader.result));
             if (Array.isArray(parsed)) {
-              setItems(parsed);
-              showToast(`${parsed.length} aliment(s) importé(s)`);
+              if (dbRef.current && syncStatus === 'synced') {
+                const batch = dbRef.current.batch();
+                parsed.forEach((it) => {
+                  const ref = dbRef.current.collection(COLLECTION_NAME).doc();
+                  const { id, ...rest } = it;
+                  batch.set(ref, { ...rest, updatedAt: Date.now() });
+                });
+                await batch.commit();
+                showToast(`${parsed.length} aliment(s) importé(s) dans le cloud`);
+              } else {
+                setItems(parsed);
+                showToast(`${parsed.length} aliment(s) importé(s) en local`);
+              }
             } else {
               alert('Format JSON invalide : une liste est attendue.');
             }
@@ -350,17 +485,59 @@
         setForm((f) => ({ ...f, category: catId, expiryDate: nextExpiry }));
       };
 
+      const openCloudModal = () => {
+        setConfigDraft(fbConfigStr);
+        setCloudModalOpen(true);
+      };
+
+      const saveCloudConfig = () => {
+        const trimmed = configDraft.trim();
+        if (!trimmed) {
+          localStorage.removeItem(FIREBASE_CONFIG_KEY);
+          setFbConfigStr('');
+          setCloudModalOpen(false);
+          showToast('Mode local activé');
+          return;
+        }
+        const parsed = parseFirebaseConfig(trimmed);
+        if (!parsed) {
+          alert('JSON invalide. Vérifiez qu\'il contient bien "apiKey" et "projectId".');
+          return;
+        }
+        localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(parsed, null, 2));
+        setFbConfigStr(JSON.stringify(parsed, null, 2));
+        setCloudModalOpen(false);
+        showToast('Connexion cloud enregistrée');
+      };
+
+      const statusBadge = {
+        local: { text: 'Stockage local', cls: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400' },
+        connecting: { text: 'Connexion…', cls: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500 animate-pulse' },
+        synced: { text: 'Cloud synchronisé', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500' },
+        error: { text: 'Erreur cloud', cls: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-500' }
+      }[syncStatus];
+
       return (
         <div className="min-h-screen flex flex-col">
           {/* Header */}
           <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200">
-            <div className="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+            <div className="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center text-xl shadow-sm">
                   ❄️
                 </div>
                 <div>
-                  <h1 className="text-lg font-bold tracking-tight text-slate-900 leading-tight">FrioStock</h1>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg font-bold tracking-tight text-slate-900 leading-tight">FrioStock</h1>
+                    <button
+                      onClick={openCloudModal}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition hover:opacity-80 ${statusBadge.cls}`}
+                      title="Configurer la synchronisation multi-appareils"
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
+                      {statusBadge.text}
+                    </button>
+                  </div>
                   <p className="text-xs text-slate-500 hidden sm:block">Gestionnaire de congélateur &amp; dates limites</p>
                 </div>
               </div>
@@ -439,7 +616,7 @@
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Rechercher un aliment, un tiroir, une note..."
+                  placeholder="Rechercher un aliment, une catégorie, une note..."
                   className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
                 />
               </div>
@@ -522,10 +699,6 @@
 
                         <div className="mt-3 space-y-1.5 text-xs text-slate-600">
                           <div className="flex justify-between">
-                            <span className="text-slate-400">Zone</span>
-                            <span className="font-medium text-slate-700">{item.compartment}</span>
-                          </div>
-                          <div className="flex justify-between">
                             <span className="text-slate-400">Congelé le</span>
                             <span>{formatDateFR(item.addedDate)}</span>
                           </div>
@@ -587,7 +760,6 @@
                   <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                     <tr>
                       <th className="py-3 px-4 font-semibold">Aliment</th>
-                      <th className="py-3 px-4 font-semibold">Zone</th>
                       <th className="py-3 px-4 font-semibold">Quantité</th>
                       <th className="py-3 px-4 font-semibold">Date limite</th>
                       <th className="py-3 px-4 font-semibold">Statut</th>
@@ -608,7 +780,6 @@
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-4 text-xs text-slate-600">{item.compartment}</td>
                           <td className="py-3 px-4">
                             <div className="inline-flex items-center gap-1.5">
                               <button onClick={() => adjustQty(item.id, -1)} className="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 font-bold text-xs">−</button>
@@ -637,7 +808,7 @@
           </main>
 
           <footer className="max-w-6xl w-full mx-auto px-4 py-6 text-center text-xs text-slate-400">
-            FrioStock — Les données sont enregistrées localement dans votre navigateur. Pensez à exporter régulièrement en JSON.
+            FrioStock — Cliquez sur le badge <strong className="font-medium text-slate-500">« {statusBadge.text} »</strong> en haut pour activer ou gérer la synchronisation cloud multi-appareils (Firebase Firestore).
           </footer>
 
           {/* Modal Add / Edit */}
@@ -669,32 +840,17 @@
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Catégorie</label>
-                      <select
-                        value={form.category}
-                        onChange={(e) => handleCategoryChangeInForm(e.target.value)}
-                        className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      >
-                        {CATEGORIES.map((c) => (
-                          <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Compartiment</label>
-                      <select
-                        value={form.compartment}
-                        onChange={(e) => setForm({ ...form, compartment: e.target.value })}
-                        className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      >
-                        {COMPARTMENTS.map((z) => (
-                          <option key={z} value={z}>{z}</option>
-                        ))}
-                      </select>
-                    </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Catégorie</label>
+                    <select
+                      value={form.category}
+                      onChange={(e) => handleCategoryChangeInForm(e.target.value)}
+                      className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    >
+                      {CATEGORIES.map((c) => (
+                        <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -785,6 +941,63 @@
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          )}
+
+          {/* Modal Cloud Firebase Config */}
+          {cloudModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+              <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <h2 className="text-base font-bold text-slate-900">Synchronisation cloud (Firebase)</h2>
+                  <button
+                    onClick={() => setCloudModalOpen(false)}
+                    className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="p-5 overflow-y-auto space-y-4 text-xs text-slate-600">
+                  <p>
+                    Collez ici votre objet JSON de configuration <strong>Firebase Firestore</strong> pour synchroniser automatiquement votre congélateur entre votre ordinateur et votre iPhone.
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Laissez le champ vide pour rester en mode <strong>stockage local</strong>.
+                  </p>
+
+                  {syncError && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700">
+                      <strong>Erreur :</strong> {syncError}
+                    </div>
+                  )}
+
+                  <textarea
+                    rows="8"
+                    value={configDraft}
+                    onChange={(e) => setConfigDraft(e.target.value)}
+                    placeholder={`{\n  "apiKey": "...",\n  "authDomain": "...",\n  "projectId": "...",\n  "storageBucket": "...",\n  "messagingSenderId": "...",\n  "appId": "..."\n}`}
+                    className="w-full p-3 font-mono text-[11px] rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+
+                  <div className="pt-2 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCloudModalOpen(false)}
+                      className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="button"
+                      onClick={saveCloudConfig}
+                      className="px-4 py-2 text-xs font-semibold rounded-xl bg-sky-600 text-white hover:bg-sky-700 shadow-sm"
+                    >
+                      Enregistrer
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}
